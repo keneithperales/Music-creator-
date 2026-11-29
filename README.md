@@ -40,10 +40,12 @@ Sign-in emails are caught by Mailpit at http://127.0.0.1:54324. `test:sync` read
 
 ### Hosted project
 
-1. Create a project at supabase.com, then link it and push the schema: `npx supabase link --project-ref <ref>` and `npx supabase db push`.
-2. **Authentication → Emails**: set the **Magic Link** and **Confirm signup** templates to the content of `supabase/templates/sign_in_code.html` (it shows `{{ .Token }}`). Without this, users get a link instead of a code.
-3. Add an SMTP provider (Authentication → Emails → SMTP). The built-in sender is heavily rate-limited.
-4. Copy the project URL and publishable key into `NEXT_PUBLIC_SUPABASE_*` (web) and `EXPO_PUBLIC_SUPABASE_*` (mobile), and the secret key into `SUPABASE_SECRET_KEY` on the web server only.
+Production project: **Music creator** (`drwdgbddyxwpfyvfcdsw`, Tokyo). Both migrations in `supabase/migrations` are applied, and sign-in codes are 6 digits. The URL and publishable key are in `.env.example`.
+
+- New projects don't grant the API roles access to tables by default; `*_api_grants.sql` does that explicitly. Row-level security still limits every row to its owner.
+- Apply future schema changes with `npx supabase link --project-ref drwdgbddyxwpfyvfcdsw` then `npx supabase db push`.
+- **Email:** the sign-in email must show `{{ .Token }}` (see `supabase/templates/sign_in_code.html`). Supabase only allows custom templates with a custom SMTP provider (or a paid plan), and the built-in sender allows 2 emails an hour. Until SMTP is set up, the default email contains a link, not a code.
+- Put the secret key in `SUPABASE_SECRET_KEY` on the web server only.
 
 ## Develop
 

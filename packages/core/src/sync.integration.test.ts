@@ -3,7 +3,7 @@
  *   SUPABASE_TEST_URL=http://127.0.0.1:54321 SUPABASE_TEST_PUBLISHABLE_KEY=... SUPABASE_TEST_SECRET_KEY=... npm test
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MockImageProvider } from "./providers";
 import { createLibraryStore, now, type LibraryStore } from "./store";
 import { LibrarySync } from "./sync";
@@ -18,17 +18,26 @@ function memory() {
   return { load: () => v, save: (s: string) => void (v = s), peek: () => v };
 }
 
+const createdUsers = new Set<string>();
+const admin = () => createClient(URL!, SECRET, { auth: { persistSession: false } });
+
 async function signedInClient(email: string): Promise<{ client: SupabaseClient; userId: string }> {
-  const admin = createClient(URL!, SECRET, { auth: { persistSession: false } });
-  const password = "test-password-123";
-  await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  const password = `test-${Math.random().toString(36).slice(2)}-Aa1!`;
+  const { data: created } = await admin().auth.admin.createUser({ email, password, email_confirm: true });
+  if (created.user) createdUsers.add(created.user.id);
+  else {
+    // Second "device" for the same account: reset the password so it can sign in too.
+    const { data } = await admin().auth.admin.listUsers();
+    const u = data.users.find((x) => x.email === email)!;
+    await admin().auth.admin.updateUserById(u.id, { password });
+  }
   const client = createClient(URL!, PUB, { auth: { persistSession: false } });
   const { data, error } = await client.auth.signInWithPassword({ email, password });
   if (error) throw error;
   return { client, userId: data.user.id };
 }
 
-const until = async (fn: () => boolean, ms = 5000) => {
+const until = async (fn: () => boolean, ms = 20_000) => {
   const start = Date.now();
   while (!fn()) {
     if (Date.now() - start > ms) throw new Error("timed out");
@@ -37,7 +46,22 @@ const until = async (fn: () => boolean, ms = 5000) => {
 };
 const synced = (s: LibraryStore) => until(() => s.getSyncStatus().state === "synced");
 
-describe.skipIf(!URL)("sync with Supabase", () => {
+/** Removes the test users, their files and (by cascade) their rows, so a real project stays clean. */
+afterAll(async () => {
+  if (!URL) return;
+  const a = admin();
+  for (const id of createdUsers) {
+    for (const bucket of ["covers", "audio"]) {
+      const { data } = await a.storage.from(bucket).list(id);
+      if (data?.length) await a.storage.from(bucket).remove(data.map((f) => `${id}/${f.name}`));
+    }
+    const { error } = await a.auth.admin.deleteUser(id);
+    if (error) throw new Error(`cleanup failed for ${id}: ${error.message}`);
+  }
+}, 60_000);
+
+// Generous limits: a hosted project can be far away.
+describe.skipIf(!URL)("sync with Supabase", { timeout: 60_000 }, () => {
   const email = `sync-${Date.now()}@example.com`;
   let a: { client: SupabaseClient; userId: string };
   let b: { client: SupabaseClient; userId: string };
@@ -45,7 +69,7 @@ describe.skipIf(!URL)("sync with Supabase", () => {
   beforeAll(async () => {
     a = await signedInClient(email);
     b = await signedInClient(email); // same account, second device
-  });
+  }, 60_000);
 
   it("uploads a guest library on sign-in and syncs edits and deletes across devices", async () => {
     const cover = (await new MockImageProvider().generateCover({ prompt: "x", title: "Night" })).url;
