@@ -12,6 +12,7 @@ const TABS: { name: string; title: string; icon: SymbolName }[] = [
   { name: 'create', title: 'Create', icon: { ios: 'waveform', android: 'graphic_eq', web: 'graphic_eq' } },
   { name: 'library', title: 'Library', icon: { ios: 'music.note.list', android: 'library_music', web: 'library_music' } },
   { name: 'albums', title: 'Albums', icon: { ios: 'square.stack', android: 'album', web: 'album' } },
+  { name: 'account', title: 'Account', icon: { ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' } },
 ];
 
 export default function TabLayout() {

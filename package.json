@@ -1,14 +1,26 @@
 {
   "name": "music-creator",
   "private": true,
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev:web": "npm run dev -w web",
     "dev:mobile": "npm run start -w mobile",
     "build:web": "npm run build -w web",
     "test": "npm test -w @music-creator/core",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "lint": "npm run lint -w web"
+    "lint": "npm run lint -w web && npm run lint -w mobile",
+    "db:start": "SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io supabase start -x studio,imgproxy,vector,logflare,edge-runtime,supavisor,realtime,postgres-meta",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "test:sync": "bash scripts/test-sync.sh"
   },
-  "engines": { "node": ">=22" }
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "supabase": "^3.4.0"
+  }
 }

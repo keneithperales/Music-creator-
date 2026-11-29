@@ -40,12 +40,27 @@ export interface LyricsAssistResponse {
 
 /** Typed client for the web app's API routes, shared by web and mobile. */
 export class MusicCreatorApi {
-  constructor(private readonly baseUrl = "") {}
+  /**
+   * @param getToken returns the signed-in user's access token, if any. It is sent
+   * as a Bearer token so the server can attribute usage (and require sign-in
+   * when AI_REQUIRES_SIGN_IN is on).
+   */
+  constructor(
+    private readonly baseUrl = "",
+    private readonly getToken: () => Promise<string | undefined> = async () => undefined,
+  ) {}
+
+  private async headers(json: boolean): Promise<Record<string, string>> {
+    const h: Record<string, string> = json ? { "content-type": "application/json" } : {};
+    const token = await this.getToken().catch(() => undefined);
+    if (token) h.authorization = `Bearer ${token}`;
+    return h;
+  }
 
   private async post<T>(path: string, body: unknown): Promise<T> {
     const res = await fetch(`${this.baseUrl}${path}`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: await this.headers(true),
       body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
@@ -62,7 +77,7 @@ export class MusicCreatorApi {
   }
 
   async songStatus(jobId: string): Promise<GenerationJob> {
-    const res = await fetch(`${this.baseUrl}/api/songs/${encodeURIComponent(jobId)}`);
+    const res = await fetch(`${this.baseUrl}/api/songs/${encodeURIComponent(jobId)}`, { headers: await this.headers(false) });
     if (!res.ok) throw new Error(`Status check failed (${res.status})`);
     return res.json();
   }

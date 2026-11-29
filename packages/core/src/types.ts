@@ -47,6 +47,9 @@ export interface Song {
   providerJobId?: string;
   audioUrl?: string;
   coverUrl?: string;
+  /** Sync bookkeeping: where the cover lives in Storage, and which coverUrl was uploaded. */
+  coverPath?: string;
+  coverSyncedFrom?: string;
   durationSec?: number;
   /** Set when the song was made by extending or covering another song. */
   parentSongId?: string;
@@ -54,6 +57,8 @@ export interface Song {
   tags: string[];
   error?: string;
   createdAt: string;
+  /** Last local change; sync keeps the newest copy of each item. */
+  updatedAt?: string;
 }
 
 export interface Album {
@@ -61,8 +66,22 @@ export interface Album {
   title: string;
   concept: string;
   coverUrl?: string;
+  coverPath?: string;
+  coverSyncedFrom?: string;
   songIds: string[];
   createdAt: string;
+  updatedAt?: string;
+}
+
+/** Everything a person has made. Stored on the device and synced when signed in. */
+export interface Library {
+  drafts: LyricsDraft[];
+  songs: Song[];
+  albums: Album[];
+  /** Ids deleted locally but not yet deleted on the server. */
+  pendingDeletes?: { kind: "draft" | "song" | "album"; id: string }[];
+  /** Ids known to exist in the account, so items deleted on another device aren't re-uploaded. */
+  syncedIds?: string[];
 }
 
 /** What the client asks for when generating a song. */

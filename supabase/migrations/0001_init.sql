@@ -1,5 +1,6 @@
--- Music Creator schema. Mirrors the local-first library in packages/core/src/types.ts
--- so the apps can move from on-device storage to synced accounts.
+-- Music Creator schema. Mirrors the local-first library in packages/core/src/types.ts.
+-- Rows are created on the device (ids are client-generated UUIDs) and synced with
+-- last-write-wins on updated_at; see packages/core/src/sync.ts.
 -- Apply with: supabase db push   (or paste into the Supabase SQL editor)
 
 create table public.lyrics_drafts (
@@ -30,12 +31,14 @@ create table public.songs (
   status public.song_status not null default 'queued',
   provider text not null default '',
   provider_job_id text,
+  audio_url text,    -- provider URL; a real provider should copy audio into the "audio" bucket
   audio_path text,   -- object path in the "audio" storage bucket
-  cover_path text,   -- object path in the "covers" storage bucket
+  cover_path text,   -- object path in the "covers" storage bucket: <user_id>/<file>
   duration_sec int,
   tags text[] not null default '{}',
   error text,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
 create table public.albums (
@@ -44,14 +47,9 @@ create table public.albums (
   title text not null,
   concept text not null default '',
   cover_path text,
-  created_at timestamptz not null default now()
-);
-
-create table public.album_tracks (
-  album_id uuid not null references public.albums (id) on delete cascade,
-  song_id uuid not null references public.songs (id) on delete cascade,
-  position int not null,
-  primary key (album_id, song_id)
+  song_ids uuid[] not null default '{}', -- track order
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
 -- Usage ledger: lets billing/credits be added later without a schema change.
@@ -72,15 +70,11 @@ create index on public.usage_events (user_id, created_at desc);
 alter table public.lyrics_drafts enable row level security;
 alter table public.songs enable row level security;
 alter table public.albums enable row level security;
-alter table public.album_tracks enable row level security;
 alter table public.usage_events enable row level security;
 
 create policy "own drafts" on public.lyrics_drafts for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "own songs" on public.songs for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "own albums" on public.albums for all using (user_id = auth.uid()) with check (user_id = auth.uid());
-create policy "own album tracks" on public.album_tracks for all
-  using (exists (select 1 from public.albums a where a.id = album_id and a.user_id = auth.uid()))
-  with check (exists (select 1 from public.albums a where a.id = album_id and a.user_id = auth.uid()));
 -- Usage is written by the server (service role) and only readable by the user.
 create policy "read own usage" on public.usage_events for select using (user_id = auth.uid());
 

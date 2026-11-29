@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import 'react-native-reanimated';
 
 import { PlayerProvider } from '@/components/Player';
+import '@/lib/account';
 import { colors } from '@/lib/theme';
 
 export {

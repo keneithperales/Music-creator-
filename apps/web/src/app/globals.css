@@ -89,3 +89,10 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); ou
 .wave { display: flex; gap: 3px; align-items: end; height: 28px; }
 .wave i { width: 4px; background: var(--accent); border-radius: 2px; animation: wave 1s ease-in-out infinite; }
 @keyframes wave { 0%, 100% { height: 20%; } 50% { height: 100%; } }
+
+.nav a.account { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); vertical-align: middle; }
+.dot.synced { background: var(--ok); }
+.dot.syncing { background: var(--accent-2); animation: pulse 1s ease-in-out infinite; }
+.dot.error { background: var(--danger); }
+@keyframes pulse { 50% { opacity: 0.3; } }
